@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de comisiones</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #6700e6 0%, #000000 100%); padding: 20px; min-height: 100vh; }
+        .container { max-width: 1900px; margin: 0 auto; background: white; border-radius: 15px; box-shadow: 0 10px 40px rgba(214, 68, 55, 0.97); overflow: hidden; }
+        .header { background: linear-gradient(135deg, #000000 0%, #000000 100%); color: rgb(255, 255, 255); padding: clamp(15px, 5vw, 30px); justify-content: center; align-items: center; gap: 15px; text-align: center; position: relative; overflow: visible; }
+        .header-img { max-width: 300px; height: auto; }
+
+        /* Mascota + letrero rally */
+        .mascota-container {
+            position: absolute;
+            right: 0;
+            top: 0;
+            height: 100%;
+            width: 280px;
+            z-index: 20;
+            overflow: visible;
+        }
+        .mascota-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        .mascota-container img.mascota-img {
+            position: absolute;
+            bottom: -100px;
+            right: 0;
+            height: 180%;
+            width: auto;
+        }
+
+        /* ── RESPONSIVE MASCOTA ── */
+        @media (max-width: 768px) {
+            .header {
+                padding-bottom: 160px; /* espacio para el monito */
+            }
+            .mascota-container {
+                position: absolute;
+                right: 0;
+                bottom: 0;
+                top: auto;
+                width: 180px;
+                height: auto;
+                display: block;
+            }
+            .mascota-inner {
+                position: relative;
+                width: 100%;
+                height: 100%;
+            }
+            .mascota-container img.mascota-img {
+                position: absolute;
+                bottom: -30px;
+                right: 0;
+                height: 220px;
+                width: auto;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .header {
+                padding-bottom: 180px;
+            }
+            .mascota-container {
+                width: 160px;
+            }
+            .mascota-container img.mascota-img {
+                height: 200px;
+                bottom: -25px;
+                right: 0;
+            }
+        }
+
+        /* Cuadro rally: encima del extremo del palo */
+        .rally-sign {
+            position: absolute;
+            top: -15px;
+            left: 30px;
+            width: 130px;
+            background: white;
+            border: 2px solid #bbb;
+            border-radius: 7px;
+            padding: 9px 12px;
+            box-shadow: 2px 3px 10px rgba(0,0,0,0.35);
+            z-index: 6;
+            line-height: 1.75;
+            text-align: center;
+        }
+        .rally-sign .rs-title {
+            display: block;
+            font-size: 12px;
+            font-weight: 900;
+            color: #d32f2f;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        .rally-sign .rs-item {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            color: #222;
+            white-space: nowrap;
+        }
+        .rally-sign .rs-item .rs-pct {
+            color: #1565c0;
+            font-weight: 900;
+        }
+        .content { padding: 30px; }
+        .input-section { background: #f8f9fa; padding: 25px; border-radius: 10px; margin-bottom: 30px; }
+        .btn { padding: 12px 30px; border: none; border-radius: 5px; font-size: 16px; font-weight: bold; cursor: pointer; transition: all 0.3s; margin-right: 10px; }
+        .btn-primary { background: #1689FF; color: white; }
+        .btn-success { background: #B7D027; color: white; }
+        .btn-success:hover { background: #9ab520; }
+        .btn-secondary { background: #6c757d; color: white; }
+
+        .table-wrapper { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+        .results-table { width: 100%; min-width: 900px; border-collapse: collapse; margin-top: 20px; background: white; box-shadow: 0 2px 10px rgba(0,0,0,0.1); table-layout: auto; }
+        .results-table th { background: #1689FF; color: white; padding: 10px 7px; text-align: left; font-weight: bold; font-size: 12px; white-space: nowrap; }
+        .results-table td { padding: 9px 7px; border-bottom: 1px solid #ecf0f1; vertical-align: top; font-size: 13px; }
+        .results-table tr:hover { background: #f8f9fa; }
+
+        .results-table th:nth-child(1) { min-width: 110px; }
+        .results-table th:nth-child(2) { min-width: 75px; }
+        .results-table th:nth-child(3) { min-width: 160px; }
+        .results-table th:nth-child(4) { min-width: 170px; }
+        .results-table th:nth-child(5) { min-width: 55px; }
+        .results-table th:nth-child(6) { min-width: 110px; text-align: center; }
+        .results-table th:nth-child(7) { min-width: 220px; }
+
+        .results-table td select { width: 100%; padding: 7px 6px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; }
+        .results-table td input[type="number"] { width: 55px; padding: 7px 4px; border: 1px solid #ddd; border-radius: 4px; text-align: center; font-weight: bold; font-size: 13px; }
+        .results-table td .btn { padding: 8px 10px; font-size: 13px; width: 100%; margin: 0; }
+
+        .total-box { background: linear-gradient(135deg, #B7D027 0%, #B7D027 100%); color: white; padding: 20px; border-radius: 10px; margin-top: 20px; text-align: center; }
+        .total-box h2 { font-size: 2em; }
+        .button-container { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.4); }
+        .modal-content { background-color: #fefefe; margin: 5% auto; padding: 0; border: 1px solid #888; border-radius: 10px; width: 90%; max-width: 800px; max-height: 80vh; overflow: hidden; display: flex; flex-direction: column; }
+        .modal-header { background: #1689FF; color: white; padding: 20px; border-radius: 10px 10px 0 0; }
+        .modal-body { padding: 20px; overflow-y: auto; flex: 1; }
+        .modal-footer { padding: 15px 20px; border-top: 1px solid #ecf0f1; display: flex; justify-content: flex-end; gap: 10px; }
+        .close { color: white; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+        .close:hover { color: #ddd; }
+        .adicionales-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px; margin-top: 15px; }
+        .adicional-item { display: flex; align-items: center; padding: 10px; background: #f8f9fa; border-radius: 5px; transition: background 0.2s; }
+        .adicional-item:hover { background: #e9ecef; }
+        .adicional-item input[type="checkbox"] { margin-right: 10px; width: 18px; height: 18px; cursor: pointer; flex-shrink: 0; }
+        .adicional-item label { cursor: pointer; flex: 1; font-size: 14px; }
+        .adicionales-seleccionados { background: #e7f3ff; padding: 8px; border-radius: 5px; margin-top: 5px; font-size: 12px; min-height: 28px; word-break: break-word; }
+        .adicional-tag { display: inline-block; background: #1689FF; color: white; padding: 2px 6px; border-radius: 3px; margin: 2px; font-size: 11px; }
+        .categoria-section { margin-bottom: 25px; }
+        .categoria-title { background: #495057; color: white; padding: 10px 15px; border-radius: 5px; font-weight: bold; margin-bottom: 10px; }
+        .tipo-venta-badge { display: inline-block; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: bold; color: white; }
+        .badge-residencial { background: #6c00e8; }
+        .badge-negocios { background: #000000; }
+
+        /* RALLY STYLES */
+        .rally-badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; color: white; }
+        .rally-negocios   { background: linear-gradient(135deg, #ff6b00, #ffaa00); }
+        .rally-residencial { background: linear-gradient(135deg, #007bff, #00c6ff); }
+        .rally-row-negocios   { background: #fff8e1 !important; }
+        .rally-row-residencial { background: #e8f4ff !important; }
+
+        /* PERSONA MORAL STYLES */
+        .moral-cell { text-align: center; vertical-align: middle; }
+        .moral-toggle { display: none; }
+        .moral-label {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            cursor: pointer; padding: 6px 10px; border-radius: 20px; border: 2px solid #ccc;
+            background: #f0f0f0; color: #999; font-size: 12px; font-weight: bold;
+            transition: all 0.25s; user-select: none; white-space: nowrap;
+        }
+        .moral-toggle:checked + .moral-label {
+            background: linear-gradient(135deg, #1a1a2e, #16213e); border-color: #0f3460;
+            color: #e94560; box-shadow: 0 0 8px rgba(233,69,96,0.4);
+        }
+        .moral-label .moral-icon { font-size: 14px; }
+        .moral-disabled { opacity: 0.2; pointer-events: none; }
+        .badge-moral { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; background: linear-gradient(135deg, #1a1a2e, #0f3460); color: #e94560; border: 1px solid #e94560; }
+
+        /* DISCLAIMER STYLES */
+        .disclaimer-banner {
+            display: flex; align-items: flex-start; gap: 12px;
+            background: linear-gradient(135deg, #fff8e1, #fffde7);
+            border: 1.5px solid #f9a825; border-left: 5px solid #f9a825;
+            border-radius: 8px; padding: 14px 18px; margin: 0 30px 20px 30px;
+            color: #5f4200; font-size: 13px; line-height: 1.55;
+        }
+        .disclaimer-icon { font-size: 22px; flex-shrink: 0; margin-top: 1px; }
+        .disclaimer-text strong { display: block; font-size: 13.5px; margin-bottom: 3px; color: #e65100; }
+
+        /* =============================================
+           RESUMEN FINAL TABLE — NEW DESIGN
+           ============================================= */
+        .resumen-tabla-container {
+            margin-top: 24px;
+            overflow-x: auto;
+        }
+        .resumen-tabla {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+            font-family: 'Segoe UI', sans-serif;
+        }
+        .resumen-tabla thead tr th {
+            padding: 14px 20px;
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 3px solid rgba(255,255,255,0.2);
+        }
+        .resumen-tabla thead th:first-child {
+            background: #374151;
+            color: #fff;
+            text-align: left;
+            width: 160px;
+        }
+        .resumen-tabla thead th.col-sin-rally {
+            background: #4b5563;
+            color: #fff;
+            text-align: center;
+        }
+        .resumen-tabla thead th.col-con-rally {
+            background: #16a34a;
+            color: #fff;
+            text-align: center;
+        }
+        .resumen-tabla tbody tr td {
+            padding: 13px 20px;
+            font-size: 15px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .resumen-tabla tbody tr:last-child td { border-bottom: none; }
+        .resumen-tabla tbody tr td:first-child {
+            background: #f9fafb;
+            font-weight: 700;
+            font-size: 13px;
+            color: #374151;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .resumen-tabla tbody tr td.val-sin-rally {
+            background: #fff;
+            text-align: center;
+            font-weight: 700;
+            color: #1f2937;
+        }
+        .resumen-tabla tbody tr td.val-con-rally {
+            background: #f0fdf4;
+            text-align: center;
+            font-weight: 700;
+            color: #15803d;
+        }
+
+        /* Row accent for BASE */
+        .row-base td:first-child { border-left: 4px solid #6b7280; }
+        .row-base .val-sin-rally { font-size: 22px; color: #111827; }
+        .row-base .val-con-rally { font-size: 22px; color: #15803d; }
+
+        /* Row accent medals */
+        .row-bronce td:first-child { border-left: 4px solid #cd7f32; }
+        .row-plata  td:first-child { border-left: 4px solid #9ca3af; }
+        .row-oro    td:first-child { border-left: 4px solid #d97706; }
+
+        .medal-emoji { font-size: 20px; }
+
+        /* Amount styling */
+        .amount-sin { font-size: 17px; }
+        .amount-con { font-size: 17px; }
+        .amount-base-sin { font-size: 24px; font-weight: 800; }
+        .amount-base-con { font-size: 24px; font-weight: 800; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <img src="logotplay.png" alt="Logo" class="header-img">
+        <h2>Región Sur</h2>
+        <p>Simulador de comisiones Residencial y Negocios - Nivel Vendedores</p>
+
+        <div class="mascota-container">
+            <div class="mascota-inner">
+                <img class="mascota-img" src="letrero4.png" alt="Mascota">
+            </div>
+        </div>
+    </div>
+
+    <div class="disclaimer-banner">
+        <span class="disclaimer-icon">⚠️</span>
+        <div class="disclaimer-text">
+            <strong>Aviso importante — Solo estimaciones</strong>
+            El resultado mostrado corresponde a un simulador el cual solo da estimaciones y no es un comprobante oficial. Los montos pueden variar y el pago final debe basarse en los registros oficiales de la empresa.
+        </div>
+    </div>
+
+    <div class="content">
+        <div id="ventasForm"></div>
+        <div id="resultadosManual"></div>
+    </div>
+</div>
+
+<div id="adicionalesModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <span class="close" onclick="cerrarModal()">&times;</span>
+            <h2>Seleccionar Adicionales</h2>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="cerrarModal()">Cancelar</button>
+            <button class="btn btn-success" onclick="guardarAdicionales()">Guardar Selección</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let numFilas = 10;
+let filaActual = null;
+let adicionalesSeleccionados = {};
+
+const metales = { 'bronce': 500, 'plata': 1000, 'oro': 1500 };
+
+const persona_moral = {
+    'Paquetes': {
+        'normales_n': { moral: 1, porcentaje: 0.30 }
+    }
+};
+
+const rally = {
+    'Paquetes': {
+        
+    }
+};
+
+const comisiones_residencial = {    
+    'normales': {
+        '2p': { '100 Megas':{menor:75,mayor:150},'150 Megas':{menor:100,mayor:250},'Veloz 250 Megas':{menor:200,mayor:400},'Turbo 350 Megas':{menor:350,mayor:650},'Sónico 500 Megas':{menor:500,mayor:1300},'1,200 Megas':{menor:800,mayor:2100},'5,000 Megas':{menor:1000,mayor:2800},'10,000 Megas':{menor:1300,mayor:3500}},
+        '3p': { '100 Megas':{menor:150,mayor:380},'150 Megas':{menor:200,mayor:500},'Veloz 250 Megas':{menor:400,mayor:800},'Turbo 350 Megas':{menor:600,mayor:1300},'Sónico 500 Megas':{menor:750,mayor:1600},'1,200 Megas':{menor:1000,mayor:2900},'5,000 Megas':{menor:1500,mayor:4400},'10,000 Megas':{menor:1800,mayor:5300}}
+    },
+    'amazon': {
+        '2p': {'150 Megas':{menor:120,mayor:270},'Veloz 250 Megas':{menor:220,mayor:420},'Turbo 350 Megas':{menor:370,mayor:670},'Sónico 500 Megas':{menor:520,mayor:1320},'1,200 Megas':{menor:820,mayor:2120},'5,000 Megas':{menor:1020,mayor:2820},'10,000 Megas':{menor:1320,mayor:3520}},
+        '3p': {'150 Megas':{menor:220,mayor:520},'Veloz 250 Megas':{menor:420,mayor:820},'Turbo 350 Megas':{menor:620,mayor:1320},'Sónico 500 Megas':{menor:770,mayor:1620},'1,200 Megas':{menor:1020,mayor:2920},'5,000 Megas':{menor:1520,mayor:4420},'10,000 Megas':{menor:1820,mayor:5320}}
+    },
+    'netflix ads 2pantallas': {
+        '2p': {'150 Megas':{menor:130,mayor:280},'Veloz 250 Megas':{menor:230,mayor:430},'Turbo 350 Megas':{menor:380,mayor:680},'Sónico 500 Megas':{menor:530,mayor:1330},'1,200 Megas':{menor:830,mayor:2130},'5,000 Megas':{menor:1030,mayor:2830},'10,000 Megas':{menor:1330,mayor:3530}},
+        '3p': {'150 Megas':{menor:230,mayor:530},'Veloz 250 Megas':{menor:430,mayor:830},'Turbo 350 Megas':{menor:630,mayor:1330},'Sónico 500 Megas':{menor:780,mayor:1630},'1,200 Megas':{menor:1030,mayor:2930},'5,000 Megas':{menor:1530,mayor:4430},'10,000 Megas':{menor:1830,mayor:5330}}
+    },
+    'netflix 2pantallas': {
+        '2p': {'150 Megas':{menor:170,mayor:320},'Veloz 250 Megas':{menor:270,mayor:470},'Turbo 350 Megas':{menor:420,mayor:720},'Sónico 500 Megas':{menor:570,mayor:1370},'1,200 Megas':{menor:870,mayor:2170},'5,000 Megas':{menor:1070,mayor:2870},'10,000 Megas':{menor:1370,mayor:3570}},
+        '3p': {'150 Megas':{menor:270,mayor:570},'Veloz 250 Megas':{menor:470,mayor:870},'Turbo 350 Megas':{menor:670,mayor:1370},'Sónico 500 Megas':{menor:820,mayor:1670},'1,200 Megas':{menor:1070,mayor:2970},'5,000 Megas':{menor:1570,mayor:4470},'10,000 Megas':{menor:1870,mayor:5370}}
+    },
+    'netflix 4pantallas': {
+        '2p': {'150 Megas':{menor:190,mayor:340},'Veloz 250 Megas':{menor:290,mayor:490},'Turbo 350 Megas':{menor:440,mayor:740},'Sónico 500 Megas':{menor:590,mayor:1390},'1,200 Megas':{menor:890,mayor:2190},'5,000 Megas':{menor:1090,mayor:2890},'10,000 Megas':{menor:1390,mayor:3590}},
+        '3p': {'150 Megas':{menor:290,mayor:590},'Veloz 250 Megas':{menor:490,mayor:890},'Turbo 350 Megas':{menor:690,mayor:1390},'Sónico 500 Megas':{menor:840,mayor:1690},'1,200 Megas':{menor:1090,mayor:2990},'5,000 Megas':{menor:1590,mayor:4490},'10,000 Megas':{menor:1890,mayor:5390}}
+    },
+    'hbo max ads': {
+        '2p': {'150 Megas':{menor:140,mayor:290},'Veloz 250 Megas':{menor:240,mayor:440},'Turbo 350 Megas':{menor:390,mayor:690},'Sónico 500 Megas':{menor:540,mayor:1340},'1,200 Megas':{menor:840,mayor:2140},'5,000 Megas':{menor:1040,mayor:2840},'10,000 Megas':{menor:1340,mayor:3540}},
+        '3p': {'150 Megas':{menor:240,mayor:540},'Veloz 250 Megas':{menor:440,mayor:840},'Turbo 350 Megas':{menor:640,mayor:1340},'Sónico 500 Megas':{menor:790,mayor:1640},'1,200 Megas':{menor:1040,mayor:2940},'5,000 Megas':{menor:1540,mayor:4440},'10,000 Megas':{menor:1840,mayor:5340}}
+    },
+    'disney ads': {
+        '2p': {'150 Megas':{menor:130,mayor:280},'Veloz 250 Megas':{menor:230,mayor:430},'Turbo 350 Megas':{menor:380,mayor:680},'Sónico 500 Megas':{menor:530,mayor:1330},'1,200 Megas':{menor:830,mayor:2130},'5,000 Megas':{menor:1030,mayor:2830},'10,000 Megas':{menor:1330,mayor:3530}},
+        '3p': {'150 Megas':{menor:230,mayor:530},'Veloz 250 Megas':{menor:430,mayor:830},'Turbo 350 Megas':{menor:630,mayor:1330},'Sónico 500 Megas':{menor:780,mayor:1630},'1,200 Megas':{menor:1030,mayor:2930},'5,000 Megas':{menor:1530,mayor:4430},'10,000 Megas':{menor:1830,mayor:5330}}
+    },
+    'bundle speakers': { '3p': {'150 Megas':{menor:300,mayor:750},'Veloz 250 Megas':{menor:563,mayor:1126},'Turbo 350 Megas':{menor:819,mayor:1774},'Sónico 500 Megas':{menor:975,mayor:2080},'1,200 Megas':{menor:1158,mayor:3358}} },
+    'bundle speakers amazon': { '3p': {'150 Megas':{menor:320,mayor:770},'Veloz 250 Megas':{menor:583,mayor:1146},'Turbo 350 Megas':{menor:839,mayor:1794},'Sónico 500 Megas':{menor:995,mayor:2100},'1,200 Megas':{menor:1178,mayor:3378}} },
+    'bundle speakers netflix ads': { '3p': {'150 Megas':{menor:330,mayor:780},'Veloz 250 Megas':{menor:593,mayor:1156},'Turbo 350 Megas':{menor:849,mayor:1804},'Sónico 500 Megas':{menor:1005,mayor:2110},'1,200 Megas':{menor:1188,mayor:3388}} },
+    'bundle speakers netflix 2pantallas': { '3p': {'150 Megas':{menor:370,mayor:820},'Veloz 250 Megas':{menor:633,mayor:1196},'Turbo 350 Megas':{menor:889,mayor:1844},'Sónico 500 Megas':{menor:1045,mayor:2150},'1,200 Megas':{menor:1228,mayor:3428}} },
+    'bundle speakers netflix 4pantallas': { '3p': {'150 Megas':{menor:390,mayor:840},'Veloz 250 Megas':{menor:653,mayor:1216},'Turbo 350 Megas':{menor:909,mayor:1864},'Sónico 500 Megas':{menor:1065,mayor:2170},'1,200 Megas':{menor:1248,mayor:3448}} },
+    'bundle speakers hbo max ads': { '3p': {'150 Megas':{menor:340,mayor:790},'Veloz 250 Megas':{menor:603,mayor:1166},'Turbo 350 Megas':{menor:859,mayor:1814},'Sónico 500 Megas':{menor:1015,mayor:2120},'1,200 Megas':{menor:1198,mayor:3398}} },
+    'bundle speakers disney ads': { '3p': {'150 Megas':{menor:330,mayor:780},'Veloz 250 Megas':{menor:593,mayor:1156},'Turbo 350 Megas':{menor:849,mayor:1804},'Sónico 500 Megas':{menor:1005,mayor:2110},'1,200 Megas':{menor:1188,mayor:3388}} }
+};
+
+const comisiones_negocios = {
+    'normales_n': {
+        '2p': {'Micro 100 Megas':{menor:80,mayor:130},'Elemental 150 Megas':{menor:100,mayor:150},'Esencial 250 Megas':{menor:250,mayor:400},'Dinámico 350 Megas':{menor:400,mayor:750},'Emprendedor 500 Megas':{menor:550,mayor:1300},'Experto 1,200 Megas':{menor:950,mayor:2350},'Ejecutivo 5,000 Megas':{menor:1150,mayor:3050},'Élite 10,000 Megas':{menor:1550,mayor:3850}},
+        '3p': {'Micro 100 Megas':{menor:145,mayor:380},'Elemental 150 Megas':{menor:170,mayor:450},'Esencial 250 Megas':{menor:400,mayor:800},'Dinámico 350 Megas':{menor:550,mayor:1300},'Emprendedor 500 Mega':{menor:750,mayor:1700},'Experto 1,200 Megas':{menor:1150,mayor:3150},'Ejecutivo 5,000 Megas':{menor:1650,mayor:4650},'Élite 10,000 Megas':{menor:2050,mayor:5650}}
+    }
+};
+
+const adicionales_residencial = {
+    'Entretenimiento / Addons': {'Entretenimiento Intermedio':171.55,'Entretenimiento Avanzado':430.17,'Addon 2 APPS Básicas':171.55,'Addon 2 APPS Standard':343.97,'Addon 3 APPS Standard':516.38},
+    'Apps de Streaming': {'Disney+ Estándar':214.66,'Disney+ Premium':275.00,'Apple TV (A la carta)':119.83,'FOX Sports Premium':128.45,'MAX':206.03,'MAX ADS':128.45,'Hot GO':84.50,'Paramount':111.21,'Quello':81.90,'Karaoke':81.90,'Universal+':154.31,'PICARDIA':51.72,'NBA League Pass':181.03},
+    'Equipos y Dispositivos': {'1er TV Adic.':40.03,'2 en adelante TV Adic.':60.05,'1er TV Adic. VSB':200.00,'2 en adelante TV Adic. VSB':230.00,'TV Cam':85.34,'Speakers':171.55,'WiFi EXTENDER':59.48,'Agregar VSB a Plan 150, Veloz y Turbo':86.21},
+    'Crécelo Simétrico': {'CRÉCELO SIMÉTRICO 200 MEGAS':60.34,'CRÉCELO SIMÉTRICO 450 MEGAS':129.31,'CRÉCELO SIMÉTRICO 700 MEGAS':215.52,'CRÉCELO SIMÉTRICO 800 MEGAS':258.62}
+};
+
+const adicionales_negocios = {
+    'Entretenimiento / Addons': {'Entretenimiento Intermedio':171.55,'Entretenimiento Avanzado':430.17,'Addon 2 APPS Básicas':171.55,'Addon 2 APPS Standard':343.97,'Addon 3 APPS Standard':516.38},
+    'Apps de Streaming': {'Amazon':85.34,'Disney+ Estándar':214.66,'Disney+ Premium':275.00,'Apple TV (A la carta)':85.34,'FOX Sports Premium':128.45,'HBO MAX':171.55,'Hot GO / Full Pack':145.69,'Paramount+':111.21,'Quello':81.90,'Stingray Karaoke':81.90,'Universal+':154.31,'PICARDIA NAL.':51.72,'NBA League Pass':181.03},
+    'Servicios Adicionales': {'1er. TV Adicional':111.21,'2 en adelante TV Adicional.':111.21,'VSB':241.38,'WiFi Extender':76.72,'2 LÍNEAS TELEFÓNICAS ADICIONALES':301.72,'Protección Virtual':215.52,'Administrador del negocio':171.55,'Página WEB_Tienda en línea':137.93,'Ecommerce':517.24,'Administrador del Restaurante':215.52}
+};
+
+function contarVentasPorTipo(ventas) {
+    const conteo = {};
+    ventas.forEach(v => { conteo[v.tipo] = (conteo[v.tipo] || 0) + 1; });
+    return conteo;
+}
+
+function getPorcentajeRally(tipo, conteoTipos) {
+    const cfg = rally['Paquetes'][tipo];
+    if (!cfg) return 0;
+    const totalEseTipo = conteoTipos[tipo] || 0;
+    return totalEseTipo >= cfg.ventas ? cfg.porcentaje : 0;
+}
+
+function generarFormularioVentas() {
+    const container = document.getElementById('ventasForm');
+    let html = '<div class="input-section"><h3>Introduzca las ventas:</h3>';
+    html += '<div class="table-wrapper"><table class="results-table"><thead><tr>';
+    html += '<th>Tipo Comisión</th><th>2p/3p</th><th>Tipo de paquete</th><th>Paquete</th><th>#</th><th>Persona Moral</th><th>Adicionales</th>';
+    html += '</tr></thead><tbody id="tablaVentas">';
+    for (let i = 0; i < numFilas; i++) { adicionalesSeleccionados[i] = []; html += generarFila(i); }
+    html += '</tbody></table></div>';
+    html += '<div class="button-container">';
+    html += '<button class="btn btn-primary" onclick="agregarRegistro()">Agregar Registro</button>';
+    html += '<button class="btn btn-success" onclick="calcularComisionesManual()">Calcular Comisiones</button>';
+    html += '</div></div>';
+    container.innerHTML = html;
+    for (let i = 0; i < numFilas; i++) actualizarOpciones(i);
+}
+
+function generarFila(index) {
+    return `<tr id="fila${index}">
+        <td><select id="tipoComision${index}" onchange="actualizarOpciones(${index})">
+            <option value="residencial">Residencial</option>
+            <option value="negocios">Negocios</option>
+        </select></td>
+        <td><select id="play${index}" onchange="actualizarOpciones(${index})">
+            <option value="2p">2p</option><option value="3p">3p</option>
+        </select></td>
+        <td><select id="tipo${index}" onchange="actualizarPaquetes(${index})"></select></td>
+        <td><select id="paquete${index}"></select></td>
+        <td style="text-align:center;"><input type="number" id="cantidad${index}" min="0" value="0"></td>
+        <td class="moral-cell" id="moralCell${index}">
+            <input type="checkbox" class="moral-toggle" id="moral${index}">
+            <label class="moral-label moral-disabled" for="moral${index}" id="moralLabel${index}">
+                <span class="moral-icon"></span> Moral
+            </label>
+        </td>
+        <td>
+            <button class="btn btn-primary" onclick="abrirModalAdicionales(${index})">Seleccionar Adicionales</button>
+            <div id="adicionalesDisplay${index}" class="adicionales-seleccionados"></div>
+        </td>
+    </tr>`;
+}
+
+function agregarRegistro() {
+    const tbody = document.getElementById('tablaVentas');
+    const nuevaFila = document.createElement('tr');
+    nuevaFila.id = `fila${numFilas}`;
+    nuevaFila.innerHTML = generarFila(numFilas).replace(/<tr[^>]*>|<\/tr>/g, '');
+    tbody.appendChild(nuevaFila);
+    adicionalesSeleccionados[numFilas] = [];
+    actualizarOpciones(numFilas);
+    numFilas++;
+}
+
+function actualizarOpciones(index) {
+    const tipoComision = document.getElementById(`tipoComision${index}`).value;
+    const selectTipo = document.getElementById(`tipo${index}`);
+    const moralLabel = document.getElementById(`moralLabel${index}`);
+    const moralCheck = document.getElementById(`moral${index}`);
+
+    selectTipo.innerHTML = '';
+    if (tipoComision === 'residencial') {
+        selectTipo.disabled = false;
+        ['normales','amazon','netflix ads 2pantallas','netflix 2pantallas','netflix 4pantallas','hbo max ads','disney ads',
+         'bundle speakers','bundle speakers amazon','bundle speakers netflix ads','bundle speakers netflix 2pantallas',
+         'bundle speakers netflix 4pantallas','bundle speakers hbo max ads','bundle speakers disney ads'].forEach(opt => {
+            const o = document.createElement('option'); o.value = opt; o.textContent = opt; selectTipo.appendChild(o);
+        });
+        moralLabel.classList.add('moral-disabled');
+        moralCheck.checked = false;
+        moralCheck.disabled = true;
+    } else {
+        selectTipo.disabled = true;
+        const o = document.createElement('option'); o.value = 'normales_n'; o.textContent = 'normales'; selectTipo.appendChild(o);
+        moralLabel.classList.remove('moral-disabled');
+        moralCheck.disabled = false;
+    }
+    actualizarPaquetes(index);
+}
+
+function actualizarPaquetes(index) {
+    const tipoComision = document.getElementById(`tipoComision${index}`).value;
+    const tipo = document.getElementById(`tipo${index}`).value;
+    const play = document.getElementById(`play${index}`).value;
+    const selectPaquete = document.getElementById(`paquete${index}`);
+    selectPaquete.innerHTML = '';
+    const com = tipoComision === 'residencial' ? comisiones_residencial : comisiones_negocios;
+    if (com[tipo] && com[tipo][play]) {
+        Object.keys(com[tipo][play]).forEach(paq => {
+            const o = document.createElement('option'); o.value = paq; o.textContent = paq; selectPaquete.appendChild(o);
+        });
+    }
+}
+
+function abrirModalAdicionales(index) {
+    filaActual = index;
+    const tipoComision = document.getElementById(`tipoComision${index}`).value;
+    const adicionalesActuales = tipoComision === 'residencial' ? adicionales_residencial : adicionales_negocios;
+    let html = '';
+    Object.keys(adicionalesActuales).forEach(cat => {
+        html += `<div class="categoria-section"><div class="categoria-title">${cat}</div><div class="adicionales-grid">`;
+        Object.keys(adicionalesActuales[cat]).forEach(ad => {
+            const checked = adicionalesSeleccionados[index].includes(ad) ? 'checked' : '';
+            const sid = ad.replace(/[\s\.\(\)\/]/g,'_');
+            html += `<div class="adicional-item"><input type="checkbox" id="check_${sid}" value="${ad}" ${checked}>
+                     <label for="check_${sid}">${ad} <strong>($${adicionalesActuales[cat][ad].toFixed(2)})</strong></label></div>`;
+        });
+        html += '</div></div>';
+    });
+    document.getElementById('modalBody').innerHTML = html;
+    document.getElementById('adicionalesModal').style.display = 'block';
+}
+
+function cerrarModal() { document.getElementById('adicionalesModal').style.display = 'none'; }
+
+function guardarAdicionales() {
+    adicionalesSeleccionados[filaActual] = Array.from(document.querySelectorAll('#modalBody input[type="checkbox"]:checked')).map(cb => cb.value);
+    actualizarDisplayAdicionales(filaActual);
+    cerrarModal();
+}
+
+function actualizarDisplayAdicionales(index) {
+    const sel = adicionalesSeleccionados[index];
+    document.getElementById(`adicionalesDisplay${index}`).innerHTML = sel.length === 0
+        ? '<em style="color:#999;">Sin adicionales</em>'
+        : sel.map(ad => `<span class="adicional-tag">${ad}</span>`).join('');
+}
+
+function calcularComisionesManual() {
+    const ventas = [];
+    for (let i = 0; i < numFilas; i++) {
+        const cantidadInput = document.getElementById(`cantidad${i}`);
+        if (!cantidadInput) continue;
+        const cantidad = parseInt(cantidadInput.value) || 0;
+        const tipoComision = document.getElementById(`tipoComision${i}`).value;
+        const tipo = document.getElementById(`tipo${i}`).value;
+        const play = document.getElementById(`play${i}`).value;
+        const paquete = document.getElementById(`paquete${i}`).value;
+        const adicionalesLista = adicionalesSeleccionados[i] || [];
+        const esMoral = tipoComision === 'negocios' && document.getElementById(`moral${i}`).checked;
+        for (let j = 0; j < cantidad; j++) ventas.push({ tipoComision, tipo, play, paquete, adicionales: [...adicionalesLista], esMoral });
+    }
+    if (ventas.length === 0) { alert('Error Totalplayer!! Se debe ingresar al menos una venta'); return; }
+    mostrarResultados(ventas);
+}
+
+function fmt(n) { return '$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+function mostrarResultados(ventas) {
+    const conteoTipos = contarVentasPorTipo(ventas);
+
+    const ventasConComision = ventas.map(v => {
+        const comisionesActuales = v.tipoComision === 'residencial' ? comisiones_residencial : comisiones_negocios;
+        const adicionalesActuales = v.tipoComision === 'residencial' ? adicionales_residencial : adicionales_negocios;
+        const comBase = comisionesActuales[v.tipo][v.play][v.paquete];
+
+        let sumaAdicionales = 0;
+        const adicionalesDetalle = [];
+        v.adicionales.forEach(ad => {
+            for (let cat in adicionalesActuales) {
+                if (adicionalesActuales[cat][ad] !== undefined) {
+                    sumaAdicionales += adicionalesActuales[cat][ad];
+                    adicionalesDetalle.push({ nombre: ad, valor: adicionalesActuales[cat][ad] });
+                    break;
+                }
+            }
+        });
+
+        const porcentajeRally = getPorcentajeRally(v.tipo, conteoTipos);
+        const cfgMoral = persona_moral['Paquetes'][v.tipo];
+        const porcentajeMoral = (v.esMoral && cfgMoral) ? cfgMoral.porcentaje : 0;
+
+        return { ...v, comisionBase: comBase, sumaAdicionales, adicionalesDetalle,
+                 totalMenor: comBase.menor + sumaAdicionales, porcentajeRally, porcentajeMoral };
+    });
+
+    ventasConComision.sort((a, b) => a.totalMenor - b.totalMenor);
+
+    let html = '<div class="input-section"><h3>Resultados del Cálculo</h3>';
+
+    html += '<div class="table-wrapper"><table class="results-table"><thead><tr>';
+    html += '<th style="width:36px;text-align:center;">#</th><th>Tipo</th><th>Paquete</th><th style="width:48px;text-align:center;">2p/3p</th><th>Tipo paquete</th><th>Adicionales</th>';
+    html += '<th style="width:54px;text-align:center;">Criterio</th><th style="text-align:right;">Com. Paquete</th><th style="text-align:right;">Com. Adicional</th>';
+    html += '<th style="text-align:center;">Rally</th><th style="text-align:center;">P. Moral</th><th style="text-align:right;">TOTAL</th>';
+    html += '</tr></thead><tbody>';
+
+    let totalGeneral   = 0;
+    let totalSinRally  = 0;
+    let totalBonoRally = 0;
+    let totalBonoMoral = 0;
+
+    ventasConComision.forEach((v, i) => {
+        const criterio = i < 3 ? '≤3' : '≥4';
+        const comPaquete = i < 3 ? v.comisionBase.menor : v.comisionBase.mayor;
+        const subtotal = comPaquete + v.sumaAdicionales;
+
+        const rallyBono = comPaquete * v.porcentajeRally;
+        const moralBono = comPaquete * v.porcentajeMoral;
+
+        const total = subtotal + rallyBono + moralBono;
+        totalSinRally  += subtotal;
+        totalBonoRally += rallyBono;
+        totalBonoMoral += moralBono;
+        totalGeneral   += total;
+
+        const adicionalesHTML = v.adicionalesDetalle.length === 0
+            ? '<em style="color:#999;">Sin adicionales</em>'
+            : v.adicionalesDetalle.map(ad => `<div style="font-size:12px;">${ad.nombre}: $${ad.valor.toFixed(2)}</div>`).join('');
+
+        const badgeClass = v.tipoComision === 'residencial' ? 'badge-residencial' : 'badge-negocios';
+        const badgeText  = v.tipoComision === 'residencial' ? 'Residencial' : 'Negocios';
+        const esNegocios = v.tipoComision === 'negocios';
+        const rowClass   = v.porcentajeRally > 0 ? (esNegocios ? 'rally-row-negocios' : 'rally-row-residencial') : '';
+        const rallyClass = esNegocios ? 'rally-negocios' : 'rally-residencial';
+        const totalColor = v.esMoral ? '#e94560' : (v.porcentajeRally > 0 ? (esNegocios ? '#ff6b00' : '#007bff') : '#B7D027');
+
+        let rallyCell = '<em style="color:#ccc;font-size:12px;">—</em>';
+        if (v.porcentajeRally > 0) {
+            rallyCell = `<span class="rally-badge ${rallyClass}"> +${(v.porcentajeRally*100).toFixed(0)}%</span>
+                         <br><strong style="color:${v.esMoral ? '#e94560' : (esNegocios ? '#ff6b00' : '#007bff')};">+$${rallyBono.toFixed(2)}</strong>`;
+        }
+
+        let moralCell = '<em style="color:#ccc;font-size:12px;">—</em>';
+        if (v.esMoral && moralBono > 0) {
+            moralCell = `<span class="badge-moral"> +${(v.porcentajeMoral*100).toFixed(0)}%</span>
+                         <br><strong style="color:#e94560;">+$${moralBono.toFixed(2)}</strong>`;
+        }
+
+        const posicion = criterio === '≤3' ? i + 1 : (i - 2);
+
+        html += `<tr class="${rowClass}">
+            <td style="text-align:center;font-weight:bold;padding:8px 4px;">${posicion}</td>
+            <td><span class="tipo-venta-badge ${badgeClass}">${badgeText}</span>${v.esMoral ? '<br><span class="badge-moral" style="margin-top:3px;display:inline-block;">Moral</span>' : ''}</td>
+            <td style="font-size:13px;">${v.paquete}</td>
+            <td style="text-align:center;padding:8px 2px;font-size:12px;font-weight:bold;">${v.play}</td>
+            <td style="font-size:12px;">${v.tipo === 'normales_n' ? 'normales' : v.tipo}</td>
+            <td>${adicionalesHTML}</td>
+            <td style="text-align:center;font-weight:bold;padding:8px 2px;font-size:12px;">${criterio}</td>
+            <td style="text-align:right;"><strong>$${comPaquete.toFixed(2)}</strong></td>
+            <td style="text-align:right;"><strong>$${v.sumaAdicionales.toFixed(2)}</strong></td>
+            <td style="text-align:center;">${rallyCell}</td>
+            <td style="text-align:center;">${moralCell}</td>
+            <td style="text-align:right;"><strong style="color:${totalColor};font-size:15px;">$${total.toFixed(2)}</strong></td>
+        </tr>`;
+    });
+
+    html += '</tbody></table></div>';
+
+    html += `<div style="display:flex;align-items:flex-start;gap:10px;background:linear-gradient(135deg,#fff8e1,#fffde7);border:1.5px solid #f9a825;border-left:5px solid #f9a825;border-radius:8px;padding:12px 16px;margin-bottom:16px;color:#5f4200;font-size:12.5px;line-height:1.5;">
+        <span style="font-size:18px;flex-shrink:0;">⚠️</span>
+        <div><strong style="color:#e65100;">BONOS :</strong> El bono mostrado en este simulador esta condicionado al logro de la meta correspondiente al metal alcanzado.</div>
+    </div>`;
+    const sinRally_bronce = totalSinRally + metales.bronce;
+    const sinRally_plata  = totalSinRally + metales.plata;
+    const sinRally_oro    = totalSinRally + metales.oro;
+    const conRally_bronce = totalGeneral  + metales.bronce;
+    const conRally_plata  = totalGeneral  + metales.plata;
+    const conRally_oro    = totalGeneral  + metales.oro;
+
+    html += `
+    <div class="resumen-tabla-container">
+      <table class="resumen-tabla">
+        <thead>
+          <tr>
+            <th></th>
+            <th class="col-sin-rally">SIN RALLY / SIN PERSONA MORAL</th>
+            <th class="col-con-rally">CON RALLY / CON PERSONA MORAL</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="row-base">
+            <td style="font-size:30px;font-weight:700;color:#374151;padding:22px 24px;background:#f9fafb;border-left:4px solid #6b7280;border-bottom:1px solid #e5e7eb;">
+               BASE
+            </td>
+            <td class="val-sin-rally" style="font-size:30px;font-weight:800;text-align:center;padding:14px 20px;border-bottom:1px solid #e5e7eb;">
+              ${fmt(totalSinRally)}
+            </td>
+            <td class="val-con-rally" style="font-size:30px;font-weight:800;text-align:center;padding:14px 20px;background:#f0fdf4;color:#000000;border-bottom:1px solid #e5e7eb;">
+              ${fmt(totalGeneral)}
+            </td>
+          </tr>
+          <tr class="row-oro">
+            <td style="font-size:30px;font-weight:700;color:#000000;padding:10px 20px;background:#f2d84b;border-left:4px solid #d97706;">
+              <img src="oro.png" alt="Oro" style="height:100px;vertical-align:middle;margin-right:8px;"> ORO
+            </td>
+            <td style="text-align:center;font-weight:700;font-size:30px;padding:10px 20px;background:#f2d84b;color:#000000;">
+              ${fmt(sinRally_oro)}
+            </td>
+            <td style="text-align:center;font-weight:700;font-size:30px;padding:10px 20px;background:#f2d84b;color:#000000;">
+              ${fmt(conRally_oro)}
+            </td>
+          </tr>
+          <tr class="row-plata">
+            <td style="font-size:25px;font-weight:700;color:#00000;padding:10px 20px;background:#E3E4E5;border-left:4px solid #9ca3af;border-bottom:1px solid #e5e7eb;">
+              <img src="plata.png" alt="Plata" style="height:100px;vertical-align:middle;margin-right:8px;"> PLATA
+            </td>
+            <td style="text-align:center;font-weight:700;font-size:25px;padding:10px 20px;background:#E3E4E5;border-bottom:1px solid #e5e7eb;color:#00000;">
+              ${fmt(sinRally_plata)}
+            </td>
+            <td style="text-align:center;font-weight:700;font-size:25px;padding:10px 20px;background:#E3E4E5;color:#00000;border-bottom:1px solid #e5e7eb;">
+              ${fmt(conRally_plata)}
+            </td>
+          </tr>
+          <tr class="row-bronce">
+            <td style="font-size:20px;font-weight:700;color:#000000;padding:10px 20px;background:#edc7a1;border-left:4px solid #cd7f32;border-bottom:1px solid #e5e7eb;">
+              <img src="bronce.png" alt="Bronce" style="height:100px;vertical-align:middle;margin-right:8px;"> BRONCE
+            </td>
+            <td style="text-align:center;font-weight:700;font-size:20px;padding:10px 20px;background:#edc7a1;border-bottom:1px solid #e5e7eb;color:#000000;">
+              ${fmt(sinRally_bronce)}
+            </td>
+            <td style="text-align:center;font-weight:700;font-size:20px;padding:10px 20px;background:#edc7a1;color:#000000;border-bottom:1px solid #e5e7eb;">
+              ${fmt(conRally_bronce)}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>`;
+
+    html += '</div>';
+
+    document.getElementById('resultadosManual').innerHTML = html;
+}
+
+window.onclick = function(e) {
+    const modal = document.getElementById('adicionalesModal');
+    if (e.target == modal) cerrarModal();
+};
+window.onload = function() {
+    generarFormularioVentas();
+};
+</script>
+</body>
+</html>
